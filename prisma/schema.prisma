@@ -1,0 +1,2756 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator zod {
+  provider            = "prisma-zod-generator"
+  useZodDto           = true
+  prismaImportPath    = "@prisma/client"
+  isGenerateSelect    = true
+  isGenerateInclude   = true
+  relationModel       = true
+  output              = "../src/core/generated/zod" // ✅ All Zod schemas in one file
+  splitByModel        = true
+  createModelEachFile = true // Optional, ensures model files are written if enabled
+  modelCase           = "PascalCase"
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["metrics"]
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "erd.png"
+}
+
+// ENUMS
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  REFUNDED
+  VOUCHERCREATED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE_WALLET
+  BANK_TRANSFER
+  OTHER
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+  CANCELED
+}
+
+// enum UserType {
+//   ADULT
+//   CHILD
+//   TRIP_LEADER
+//   DEPENDENT_USER
+// }
+
+enum PurchaseType {
+  PERSONAL
+  CHILD
+  GIFT
+  OTHER
+}
+
+enum PackageType {
+  FIXED
+  FLEXIBLE
+}
+
+enum TourType {
+  FIXED_TOUR
+  FLEXIBLE_TOUR
+}
+
+enum TourSubtype {
+  DAYTRIP
+  GLOBAL
+  DOMESTIC
+}
+
+enum ProductType {
+  MERCHANDISE
+  TRAVEL_GOODS
+}
+
+enum PurchaseStatus {
+  INTERESTED
+  BOOKED
+  PURCHASED
+  REJECTED
+  CANCELED
+  COMPLETED
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PurchaseMedium {
+  WEBAPP
+  FACEBOOK
+  INSTAGRAM
+  WHATSAPP
+  OTHER
+}
+
+enum PartnerType {
+  COLLABORATOR
+  VENDOR
+}
+
+enum CollaborationType {
+  SPONSORSHIP
+  DISCOUNT
+  JOINT_VENTURE
+  IMPLEMENTATION
+}
+
+enum VendorType {
+  ACCOMODATION
+  TRANSPORT
+  LAND_PACKAGE
+  AIR_PACKAGE
+  MEAL
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum MaritalStatus {
+  MARRIED
+  UNMARRIED
+  SEPARATED
+  WIDOWED
+  SINGLE
+}
+
+enum ConsultationStatus {
+  PENDING
+  COMPLETED
+  CANCELED
+}
+
+enum ConsultationConversionStatus {
+  SUCCESS
+  FAILURE
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ERROR
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  DELETED
+}
+
+enum NotificationChannel {
+  INAPP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CancelledBy {
+  USER
+  ADMIN
+  EXTERNAL
+}
+
+enum VoucherType {
+  REFUND
+  REGULAR
+}
+
+enum VoucherStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REDEEMED
+  EXPIRED
+  CANCELLED
+}
+
+enum RefundRequestType {
+  USER
+  ADMIN
+  EXTERNAL
+  OTHER
+}
+
+enum TransactionType {
+  BOOKING
+  PURCHASE
+  INSTALLMENT
+  VOUCHER
+  REFUND
+  OTHER
+}
+
+enum Professions {
+  BUSINESS
+  ENTREPRENEUR
+  HOUSE_MAKER
+  JOB_HOLDER
+  STUDENT
+  OTHER
+}
+
+enum OfferingType {
+  PRODUCT
+  SERVICE
+  DISCOUNT
+}
+
+enum PromoCodeType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+enum PromoCodeStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+}
+
+enum ServiceStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  POSTPONED
+  ONGOING
+  COMPLETED
+}
+
+enum EntityType {
+  User
+  Offering
+  Post
+  Object
+  Site
+  Organization
+}
+
+enum UserType {
+  EMPLOYEE
+  CUSTOMER
+  DEVELOPER
+  USER_GUIDE
+  PARTNER_USER
+  DEPENDENT_USER
+}
+
+enum UserGuideType {
+  TRIP_LEADER
+  TOUR_GUIDE
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+  EDITOR
+  VIEWER
+  CUSTOM
+}
+
+enum PermissionAction {
+  READ
+  WRITE
+  DELETE
+  MANAGE
+}
+
+enum DependentRelationship {
+  CHILD
+  SPOUSE
+  PARENT
+  FRIEND
+  OTHER
+}
+
+//This Role overrules the normal role with granular details
+model EntityRole {
+  id          String  @id @default(cuid())
+  name        String?
+  description String
+  entityId    String
+  userId      String  @unique
+  role        Role?
+  isOwner     Boolean @default(false)
+  priority    Int     @default(0) // Higher number = higher precedence
+
+  EntityPermissions EntityPermission[]
+
+  Entity Entity @relation(fields: [entityId], references: [id])
+  User   User   @relation(fields: [userId], references: [id])
+}
+
+model EntityPermission {
+  id        String             @id @default(cuid())
+  entityId  String
+  role      EntityRole[] // Custom role
+  field     String? // Optional field-level
+  action    PermissionAction[]
+  modelName String
+
+  Entity Entity @relation(fields: [entityId], references: [id])
+}
+
+model Entity {
+  id             String     @id @default(cuid())
+  entityType     EntityType
+  siteId         String? // For multitenancy
+  organizationId String?
+
+  Owner User? @relation("EntityOwner")
+
+  containerId String? // For nested entities
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Self-reference
+  Container Entity?  @relation("EntityContainer", fields: [containerId], references: [id])
+  Children  Entity[] @relation("EntityContainer")
+
+  isDeleted Boolean @default(false)
+  isValid   Boolean @default(false)
+
+  // Entity bindings
+  User         User?           @relation("UserEntity")
+  Object       Object?         @relation("ObjectEntity")
+  Offering     Offering?       @relation("OfferingEntity")
+  Post         Post?           @relation("PostEntity")
+  Site         Site?           @relation("SiteEntity")
+  Organization Organization?   @relation("OrganizationEntity")
+  versions     EntityVersion[]
+
+  // group       Group?
+  // object      Object?
+  // site        Site?
+
+  // RBAC system
+  roles       EntityRole[]
+  permissions EntityPermission[]
+
+  // Metadata
+
+  Metadata Metadata[] @relation("EntityToMetadata")
+
+  Feedback     Feedback[]     @relation("EntityToFeedbacks")
+  Notification Notification[] @relation("NotificationEntityEmitter")
+
+  entityId String?
+}
+
+enum ObjectType {
+  ContactDetails
+  Contact
+  OrganizationDepartment
+  OrganizationProject
+  TaskDetails
+  LocationDetails
+  Venue
+  TravelConsultationData
+  TravelConsultationQuestion
+  TravelConsultationAnswer
+  FeatureDetails
+  PriceDetails
+  CostDetails
+  CollaborationDetails
+  Obligation
+  InstallmentDetails
+  UserPurchase
+  Purchase
+  PurchaseInvoice
+  DiscountApplied
+  Discount
+  OfferingWishlist
+  Payment
+  Media
+  Installment
+  Feedback
+  Notification
+  SiteSettings
+  AffiliateInvitation
+  Order
+  AuditLog
+  UserSetting
+  Consultation
+  EmployeeUserAssignment
+  TaskAssignment
+  TokenBlacklist
+  PromoCode
+  EntityVersion
+}
+
+model Object {
+  id                         String                      @id
+  title                      String
+  description                String
+  media                      Media[]                     @relation("MediaForObject")
+  // objectType  String
+  // entityId    String
+  entityType                 EntityType                  @default(Object)
+  Entity                     Entity                      @relation("ObjectEntity", fields: [id], references: [id])
+  ObjectType                 ObjectType
+  ContactDetails             ContactDetails?
+  Contact                    Contact?
+  OrganizationDepartment     OrganizationDepartment?
+  OrganizationProject        OrganizationProject?
+  TaskDetails                TaskDetails?
+  LocationDetails            LocationDetails?
+  Venue                      Venue?
+  TravelConsultationData     TravelConsultationData?
+  TravelConsultationQuestion TravelConsultationQuestion?
+  TravelConsultationAnswer   TravelConsultationAnswer?
+  FeatureDetails             FeatureDetails?
+  PriceDetails               PriceDetails?
+  CostDetails                CostDetails?
+  CollaborationDetails       CollaborationDetails?
+  Obligation                 Obligation?
+  InstallmentDetails         InstallmentDetails?
+  UserPurchase               UserPurchase?
+  Purchase                   Purchase?
+  PurchaseInvoice            PurchaseInvoice?
+  DiscountApplied            DiscountApplied?
+  Discount                   Discount?
+  OfferingWishlist           OfferingWishlist?
+  Payment                    Payment?
+  Media                      Media?
+  Installment                Installment?
+  SiteSettings               SiteSettings?
+  AffiliateInvitation        AffiliateInvitation?
+  Order                      Order?
+  AuditLog                   AuditLog?
+  UserSetting                UserSetting?
+  Consultation               Consultation?
+  EmployeeUserAssignment     EmployeeUserAssignment?
+  TaskAssignment             TaskAssignment?
+  TokenBlacklist             TokenBlacklist?
+  PromoCode                  PromoCode?
+  Notification               Notification[]
+  EntityVersion              EntityVersion[]
+}
+
+model Site {
+  id            String          @id
+  url           String
+  title         String
+  description   String
+  entityType    EntityType      @default(Site)
+  Entity        Entity          @relation("SiteEntity", fields: [id], references: [id])
+  Organization  Organization?
+  SiteSettings  SiteSettings[]
+  Advertisement Advertisement[]
+}
+
+enum PostType {
+  Feedback
+  Reply
+  Blog
+  Advertisement
+}
+
+model Post {
+  id            String         @id
+  title         String
+  description   String?
+  content       Json?
+  slug          String
+  type          PostType
+  entityType    EntityType     @default(Post)
+  Entity        Entity?        @relation("PostEntity", fields: [id], references: [id])
+  Feedback      Feedback?      @relation("PostToFeedback")
+  Advertisement Advertisement? @relation("PostToAdvertisement")
+  Reply         Reply?         @relation("PostToReply")
+  Blog          Blog?          @relation("PostToBlog")
+
+  Offering Offering? @relation("PostToOffering")
+
+  keywords String[]
+
+  timePublished   DateTime
+  isPublished     Boolean  @default(true)
+  advertisementId String?
+}
+
+model Advertisement {
+  id             String       @id
+  addRank        Float        @default(1)
+  content        Json
+  organizationId String       @unique
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  Site           Site         @relation(fields: [siteId], references: [id])
+  site           String
+  ownerId        String
+  OwnerId        EmployeeUser @relation(fields: [ownerId], references: [id])
+  Post           Post         @relation("PostToAdvertisement", fields: [id], references: [id])
+  siteId         String
+  User           User[]
+  offeringId     String       @unique
+  Offering       Offering?    @relation(fields: [offeringId], references: [id])
+}
+
+model Blog {
+  id      String @id
+  content Json
+  Post    Post   @relation("PostToBlog", fields: [id], references: [id])
+}
+
+enum ContactType {
+  EmailAddress
+  PhoneNumber
+  Location
+}
+
+model ContactDetails {
+  id String @id
+
+  EmailAddresses EmailAddress[]
+  PhoneNumbers   PhoneNumber[]
+  Address        Location[]
+
+  User User? @relation("UserToContactDetails")
+
+  Partner Partner? @relation("PartnerToContactDetails")
+
+  Organization Organization? @relation("OrganizationToContactDetails")
+
+  Object  Object    @relation(fields: [id], references: [id])
+  Contact Contact[]
+}
+
+model Contact {
+  id          String      @id
+  contactType ContactType
+  label       String
+  isPrimary   Boolean     @default(true)
+
+  EmailAddress EmailAddress? @relation("ContactToEmailAddress")
+  PhoneNumber  PhoneNumber?  @relation("ContactToPhoneNumber")
+  Address      Location?     @relation("ContactToAddress")
+
+  contactDetailsId String
+  ContactDetails   ContactDetails @relation(fields: [contactDetailsId], references: [id])
+
+  User           User         @relation(fields: [userId], references: [id])
+  Partner        Partner      @relation(fields: [partnerId], references: [id])
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  Object         Object       @relation(fields: [id], references: [id])
+  userId         String
+  partnerId      String
+  organizationId String
+}
+
+model EmailAddress {
+  id          String      @id
+  contactType ContactType @default(EmailAddress)
+  email       String
+  isVerified  Boolean     @default(true)
+  Contact     Contact     @relation("ContactToEmailAddress", fields: [id], references: [id])
+
+  contactDetailsId String?
+  ContactDetails   ContactDetails? @relation(fields: [contactDetailsId], references: [id])
+}
+
+model PhoneNumber {
+  id               String          @id
+  contactType      ContactType     @default(PhoneNumber)
+  phone            String
+  isVerified       Boolean         @default(true)
+  Contact          Contact         @relation("ContactToPhoneNumber", fields: [id], references: [id])
+  ContactDetails   ContactDetails? @relation(fields: [contactDetailsId], references: [id])
+  contactDetailsId String?
+}
+
+model Location {
+  id          String      @id
+  contactType ContactType @default(Location)
+
+  Location          LocationDetails @relation(fields: [locationDetailsId], references: [id])
+  Contact           Contact         @relation("ContactToAddress", fields: [id], references: [id])
+  ContactDetails    ContactDetails? @relation(fields: [contactDetailsId], references: [id])
+  contactDetailsId  String?
+  locationDetailsId String          @unique
+}
+
+enum AgeGroup {
+  INFANT // 0–2 years
+  CHILD // 3–11 years
+  TEEN // 12–17 years
+  ADULT // 18–59 years
+  SENIOR // 60+ years
+}
+
+// USER SERVICE
+model User {
+  id              String     @id
+  name            String?
+  email           String     @unique
+  phone           String?    @unique
+  // loyaltyPoints                Int?                          @default(0)
+  // facebookId                   String?
+  whatsappNumber  String?
+  additionalNotes String?
+  // ageGroup                     String?
+  // Authentications
+  entityType      EntityType @default(User)
+  userType        UserType   @default(CUSTOMER)
+
+  hasDependent      Boolean         @default(false)
+  // Self relation: Dependent / Guardian
+  isDependent       Boolean         @default(false)
+  dependentChildren DependentUser[] @relation("DependentChildren")
+  dependentParent   DependentUser?  @relation("DependentParent")
+
+  contactDetailsId String         @unique
+  ContactDetails   ContactDetails @relation("UserToContactDetails", fields: [contactDetailsId], references: [id])
+
+  // password           String?
+  // attemptedLogin     Int?
+  // blocked            Boolean?  @default(false)
+  // passwordResetToken String?
+  // lastLoggedIn       DateTime?
+  // lastActive         DateTime?
+
+  // Role (for platform-level access, not entity-specific)
+  // globalRole                   Role                          @default(USER)
+  // deleted                      Boolean?                      @default(false)
+  // Relations
+  // refreshTokenId                 String?
+  // refreshToken                 RefreshToken?
+  // orders                       Order[]
+  // payments                     Payment[]
+  // usableVouchers               Voucher[]                     @relation("userVoucher") // Vouchers that this user can use
+  // createdVouchers              Voucher[]                     @relation("creatorUser") // Vouchers created by this admin
+  // travelConsultations          TravelConsultation[]          @relation("TravelConsultantToUser")
+  // // eventPurchases      EventPurchase[]
+  // // purchases           Purchase[]
+  // products                     Product[] // created products
+  // packages                     Package[] // created packages
+  // events                       Event[]
+  // //date
+  // travelAgencyServicePurchases TravelAgencyServicePurchase[]
+  // travelConsultationPurchases  TravelConsultationPurchase[]
+  // travelAgencyService          TravelAgencyService[]
+  // feedback                     Feedback[]
+  // reply                        Reply[]
+  // packageOwned                 PackagePurchase[]             @relation(name: "ownerUser")
+  // packagePurchased             PackagePurchase[]             @relation(name: "buyerUser")
+  // packageCreatedBy             PackagePurchase[]             @relation(name: "createdByUser")
+
+  // createdAt             DateTime             @default(now())
+  // updatedAt             DateTime             @updatedAt
+  // // user                         User[]                        @relation(name: "dependentOn")
+  // EventPurchased        EventPurchase[]      @relation(name: "buyerUser")
+  // EventOwned            EventPurchase[]      @relation(name: "ownerUser")
+  // EventCreatedBy        EventPurchase[]      @relation(name: "createdByUser")
+  // tripLeaderOf          Package[]            @relation(name: "tripLeader") // tripLeader is the user who is leading the trip
+  // adultPackagePurchases PackagePurchase[]    @relation(name: "AdultUsersPackages")
+  // childPackagePurchases PackagePurchase[]    @relation(name: "ChildUsersPackages")
+  // adultEventPurchases   EventPurchase[]      @relation(name: "AdultUsersEvents")
+  // childEventPurchases   EventPurchase[]      @relation(name: "ChildUsersEvents")
+  // notifications         Notification[]       @relation("UserNotifications")
+  // auditLogs             AuditLog[]
+  // refundRequests        RefundRequest[]
+  // wishlist              Wishlist[]
+  // packageWishlists      PackageWishlist[]    @relation(name: "UserPackageWishlists")
+  // eventWishlists        EventWishlist[]      @relation(name: "UserEventWishlists")
+  // // sessions                 Session[]                     // Relation to sessions
+  // googleId              String?              @unique
+  // emailVerified       Boolean?             @default(false)
+  ageGroup            AgeGroup
+  // phoneVerified       Boolean?             @default(false)
+  phoneOtp            String?
+  phoneOtpToken       PhoneOtp[]
+  profileCompleted    Boolean?             @default(false)
+  passwordResetTokens PasswordResetToken[]
+
+  advertisement Advertisement @relation(fields: [advertisementId], references: [id])
+
+  isAuthenticable   Boolean         @default(false)
+  userAuthDetailsId String          @unique
+  UserAuthDetails   UserAuthDetails @relation("UserToUserAuthDetails", fields: [userAuthDetailsId], references: [id])
+
+  Entity Entity @relation("UserEntity", fields: [id], references: [id])
+
+  isActiveUser  Boolean       @default(true)
+  userProfileId String        @unique
+  UserProfile   UserProfile?
+  UserGuide     UserGuide?    @relation("UserGuide")
+  Employee      EmployeeUser? @relation("UserEmployee")
+  EntityRole    EntityRole[]
+
+  Purchases     Purchase[]     @relation("UserToOfferingPurchaser")
+  POC           Purchase[]     @relation("UserToOfferingPOC")
+  Notifications Notification[] @relation("UserNotifications")
+
+  userGuideServiceId         String?
+  UserPreferences            UserPreferences?
+  EmployeeUserAssignment     EmployeeUserAssignment[]
+  DiscountApplied            DiscountApplied[]        @relation("UserToDiscountApplied")
+  OfferingWishlist           OfferingWishlist[]
+  Payment                    Payment[]                @relation("PaymentMaker")
+  Voucher                    Voucher[]                @relation("userVoucher")
+  RefundRequest              RefundRequest[]
+  Order                      Order[]
+  Product                    Product[]
+  TravelAgencyService        TravelAgencyService[]
+  Reply                      Reply[]
+  AuditLog                   AuditLog[]
+  UserSetting                UserSetting[]
+  InviteeAffiliateInvitation AffiliateInvitation[]    @relation("InviteeUser")
+  InviterAffiliateInvitation AffiliateInvitation[]    @relation("InviterUser")
+  EntityVersion              EntityVersion[]          @relation("UpdatedBy")
+  UserGuideService           UserGuideService?
+
+  Contact             Contact[]
+  advertisementId     String
+  notificationId      String
+  EntityOwner         Entity?               @relation("EntityOwner", fields: [entityId], references: [id])
+  AffiliateInvitation AffiliateInvitation[]
+  entityId            String                @unique
+
+  @@index([entityType])
+  @@index([userType])
+  @@index([isActiveUser, isAuthenticable])
+}
+
+model AffiliateInvitation {
+  id            String           @id
+  inviterId     String
+  inviteeEmail  String
+  inviteeUserId String? // nullable until sign-up
+  referralCode  String           @unique
+  status        InvitationStatus @default(PENDING)
+  invitedAt     DateTime         @default(now())
+  acceptedAt    DateTime?
+
+  // Relations
+  Inviter User  @relation("InviterUser", fields: [inviterId], references: [id])
+  Invitee User? @relation("InviteeUser", fields: [inviteeUserId], references: [id])
+
+  Object Object  @relation(fields: [id], references: [id])
+  User   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  @@unique([inviterId, inviteeEmail])
+}
+
+model EntityVersion {
+  id          String   @id
+  entityId    String
+  version     Int // Auto-incrementing version number per entity
+  updatedById String? // Optional – tracks who made the change
+  changes     Json // Changed fields snapshot
+  createdAt   DateTime @default(now())
+
+  Entity    Entity @relation(fields: [entityId], references: [id])
+  UpdatedBy User?  @relation("UpdatedBy", fields: [updatedById], references: [id])
+
+  Object Object @relation(fields: [id], references: [id])
+
+  @@index([entityId, version], name: "entity_version_index")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+model DependentUser {
+  id String @id
+
+  userType       UserType              @default(DEPENDENT_USER)
+  parentId       String                @unique
+  childId        String
+  relationship   DependentRelationship @default(CHILD)
+  dependentEmail String
+  dependentPhone String
+
+  // Relations
+  ParentUser User @relation("DependentParent", fields: [parentId], references: [id])
+  ChildUser  User @relation("DependentChildren", fields: [childId], references: [id])
+
+  @@unique([id, parentId]) // composite ID for uniqueness
+}
+
+enum AuthProvider {
+  GOOGLE
+  FACEBOOK
+  LOCAL
+  INSTAGRAM
+  TWITTER
+}
+
+model UserAuthDetails {
+  id                 String             @id
+  password           String?
+  attemptedLogin     Int?
+  blocked            Boolean?           @default(false)
+  passwordResetToken String?
+  lastLoggedIn       DateTime?
+  lastActive         DateTime?
+  User               User?              @relation("UserToUserAuthDetails")
+  userAuthProvider   UserAuthProvider[] @relation("UserAuthToUserAuthProvider")
+}
+
+model UserAuthProvider {
+  provider   AuthProvider @default(LOCAL)
+  providerId String
+
+  email         String
+  password      String
+  phone         String?
+  id_token      String?
+  refresh_token String?
+  isValid       Boolean         @default(false)
+  UserAuth      UserAuthDetails @relation("UserAuthToUserAuthProvider", fields: [userId], references: [id])
+  userId        String          @unique
+
+  @@id([userId, providerId, provider])
+}
+
+model UserProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  gender                           Gender?
+  maritalStatus                    MaritalStatus? @default(UNMARRIED)
+  profession                       Professions?   @default(OTHER)
+  bio                              String?
+  industry                         String
+  emergencyContactPhone            String?
+  relationshipWithEmergencyContact String?
+  age                              Int?
+  dob                              DateTime?
+  country                          String?
+  city                             String?
+  address                          String?
+  profilePic                       String?
+
+  healthRestrictions String?
+  User               User    @relation(fields: [userId], references: [id])
+}
+
+model UserPreferences {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+
+  preferredStyles    Metadata[] @relation("PreferredStylesToMetadata") // ["Adventure", "Wellness"]
+  preferredRegions   Metadata[] @relation("PreferredRegionsToMetadata")
+  travelFrequency    Int // "Quarterly"
+  retreatTypes       Metadata[] @relation("RetreatTypesToMetadata")
+  dietaryPreferences Metadata[] @relation("DietaryPreferencesToMetadata")
+
+  // notificationTypes   Metadata[] // ["Trip Updates", "Wellness Tips"]
+}
+
+model UserGuide {
+  id               String            @id
+  userType         UserType          @default(USER_GUIDE)
+  UserGuideType    UserGuideType     @default(TRIP_LEADER)
+  User             User              @relation("UserGuide", fields: [id], references: [id])
+  UserGuideService UserGuideService? @relation("UserGuideToUserGuideService")
+
+  partnerId String  @unique
+  Partner   Partner @relation("UserGuidePartner", fields: [partnerId], references: [id])
+}
+
+// HRMS TENANT SERVICE
+model Organization {
+  id          String                   @id
+  name        String
+  Departments OrganizationDepartment[]
+  Employees   EmployeeUser[]
+  Site        Site?                    @relation(fields: [siteId], references: [id])
+
+  isPartner Boolean  @default(true)
+  Partner   Partner? @relation("OrganizationPartner", fields: [partnerId], references: [id])
+
+  Entity           Entity         @relation("OrganizationEntity", fields: [id], references: [id])
+  contactDetailsId String         @unique
+  ContactDetails   ContactDetails @relation("OrganizationToContactDetails", fields: [contactDetailsId], references: [id])
+  Contact          Contact[]
+
+  siteId    String? @unique
+  partnerId String? @unique
+
+  Obligations          Obligation[]           @relation("OrganizationToObligations")
+  CollaborationDetails CollaborationDetails[]
+
+  Advertisement Advertisement?
+
+  organizationProjectId String?               @unique
+  OrganizationProject   OrganizationProject[]
+}
+
+model EmployeeUser {
+  id                          String                   @id
+  departmentId                String                   @unique
+  Department                  OrganizationDepartment   @relation("DepartmentToEmployee", fields: [departmentId], references: [id])
+  position                    String
+  tier                        Int?
+  hourlyRate                  Float
+  organizationId              String
+  Organization                Organization             @relation(fields: [organizationId], references: [id])
+  User                        User                     @relation("UserEmployee", fields: [id], references: [id])
+  // Organization         Organization           @relation("EmployeeUserToOrganization", fields: [organizationId], references: [id])
+  employeeJobDetailsId        String                   @unique
+  EmployeeJobDetails          EmployeeJobDetails?      @relation(fields: [employeeJobDetailsId], references: [id])
+  CostDetails                 CostDetails[]
+  EmployeeUserAssignment      EmployeeUserAssignment[]
+  Advertisement               Advertisement[]
+  OrganizationDepartment      OrganizationDepartment?  @relation(fields: [organizationDepartmentId], references: [id])
+  organizationDepartmentId    String?
+  employeeDirectSupervisorrId String?
+  EmployeeDirectSupervisor    EmployeeUser?            @relation("EmployeeDirectSupervisor", fields: [employeeDirectSupervisorrId], references: [id])
+  EmployeeDirectSubordinates  EmployeeUser[]           @relation("EmployeeDirectSupervisor")
+  employeeDottedSupervisorId  String?
+  EmployeeDottedSupervisor    EmployeeUser?            @relation("EmployeeDottedSupervisor", fields: [employeeDottedSupervisorId], references: [id])
+  EmployeeDottedSubordinates  EmployeeUser[]           @relation("EmployeeDottedSupervisor")
+  employeeUserId              String?
+}
+
+model OrganizationDepartment {
+  id String @id
+
+  parentDepartmentId String?
+  parentDepartment   OrganizationDepartment?  @relation("ParentToChildrenOrganizationDepartment", fields: [parentDepartmentId], references: [id])
+  childDepartments   OrganizationDepartment[] @relation("ParentToChildrenOrganizationDepartment")
+  Object             Object                   @relation(fields: [id], references: [id])
+
+  organizationId String?
+  // EmployeeUser             EmployeeUser?
+  // OrganizationDepartment   OrganizationDepartment[]
+  // OrganizationDepartment   OrganizationDepartment?  @relation(fields: [organizationDepartmentId], references: [id])
+  Organization   Organization?  @relation(fields: [organizationId], references: [id])
+  EmployedUser   EmployeeUser[]
+
+  // OrganizationDepartment   OrganizationDepartment[]
+  // OrganizationDepartment   OrganizationDepartment?  @relation(fields: [organizationDepartmentId], references: [id]) 
+  EmployeeUser EmployeeUser? @relation("DepartmentToEmployee")
+}
+
+enum EmploymentStatus {
+  TEMPORARY
+  PROBATIOBAL
+  PERMANENT
+  CONTRACTUAL
+}
+
+enum EmployeeType {
+  VOLUNTEER
+  INTERN
+  EXECUTIVE
+  MANAGER
+  CXO
+}
+
+model EmployeeJobDetails {
+  id         String @id
+  employeeId String @default(nanoid())
+
+  employmentStatus EmploymentStatus
+  employeeType     EmployeeType
+  tier             Int
+
+  salary             Float?
+  directSupervisorId String?
+  dottedServisorId   String?
+  EmployeeUser       EmployeeUser?
+}
+
+model OrganizationProject {
+  id             String        @id
+  organizationId String?
+  Organization   Organization? @relation(fields: [organizationId], references: [id])
+  TaskDetails    TaskDetails[] @relation("OrganizationProjectToTaskDetails")
+  Object         Object        @relation(fields: [id], references: [id])
+  Offering       Offering[]
+}
+
+model EmployeeUserAssignment {
+  id             String       @id
+  employeeUserId String
+  EmployeeUser   EmployeeUser @relation(fields: [employeeUserId], references: [id])
+  Object         Object       @relation(fields: [id], references: [id])
+
+  TaskAssignment TaskAssignment[]
+  role           String
+
+  CostDetails CostDetails[]
+  User        User?         @relation(fields: [userId], references: [id])
+  userId      String?
+}
+
+model TaskAssignment {
+  id                       String                  @id
+  taskId                   String
+  TaskDetails              TaskDetails             @relation("TaskDetailsToTaskAssignment", fields: [taskId], references: [id])
+  userId                   String
+  userRole                 String
+  EmployeeUserAssignment   EmployeeUserAssignment? @relation(fields: [employeeUserAssignmentId], references: [id])
+  employeeUserAssignmentId String?
+  Object                   Object                  @relation(fields: [id], references: [id])
+}
+
+enum TaskStatus {
+  ToDo
+  Ongoing
+  Completed
+}
+
+// Task Difficulty 
+enum TaskDifficulty {
+  EASY // 0.5 H
+  MEDIUM // 1.5 H
+  HARD // 3
+  VERY_HARD // 6
+  EXTREME_HARD //12
+}
+
+model TaskDetails {
+  id                    String              @id
+  task                  String
+  AssignmentDetails     TaskAssignment[]    @relation("TaskDetailsToTaskAssignment")
+  taskStatus            TaskStatus          @default(ToDo)
+  offeringId            String?
+  Offering              Offering?           @relation(fields: [offeringId], references: [id])
+  startDateTime         DateTime
+  estimatedDeadline     DateTime
+  endDateTime           DateTime?
+  organizationProjectId String
+  OrganizationProject   OrganizationProject @relation("OrganizationProjectToTaskDetails", fields: [organizationProjectId], references: [id])
+  difficulty            TaskDifficulty      @default(EASY)
+  estimatedHours        Int? // Difficulty:hour override
+  Object                Object              @relation(fields: [id], references: [id])
+  Obligation            Obligation?         @relation(fields: [obligationId], references: [id])
+  obligationId          String?
+}
+
+model UserGuideService {
+  id String @id
+
+  UserGuide UserGuide @relation("UserGuideToUserGuideService", fields: [userId], references: [id], map: "UserGuideService_userGuideId_fkey")
+
+  userId        String        @unique
+  User          User          @relation(fields: [userId], references: [id])
+  userGuideType UserGuideType @default(TOUR_GUIDE)
+
+  offeringId String @unique
+  serviceId  String @unique
+
+  Offering           Offering             @relation("UserGuideServiceOffering", fields: [offeringId], references: [id])
+  Service            Service              @relation("UserGuideService", fields: [serviceId], references: [id])
+  TourPackageService TourPackageService[]
+}
+
+enum MetadataType {
+  STRING
+  TAG
+  INT
+  DATE_TIME
+  KEYWORDS
+}
+
+model Customer {
+  id       String     @id
+  Purchase Purchase[]
+}
+
+model Metadata {
+  id           String       @id
+  metadataType MetadataType
+  context      String? //travel_preferences, language_preferences
+  field        String? //a custom field such as 
+  value        String
+
+  entityId String
+  Entity   Entity @relation("EntityToMetadata", fields: [entityId], references: [id])
+
+  preferredStyles      UserPreferences? @relation("PreferredStylesToMetadata", fields: [userPreferencesId], references: [id])
+  userPreferencesId    String?
+  PreferredRegions     UserPreferences? @relation("PreferredRegionsToMetadata", fields: [preferredRegionsId], references: [id])
+  preferredRegionsId   String?
+  RetreatTypes         UserPreferences? @relation("RetreatTypesToMetadata", fields: [retreatTypesId], references: [id])
+  retreatTypesId       String?
+  DietaryPreferences   UserPreferences? @relation("DietaryPreferencesToMetadata", fields: [dietaryPreferencesId], references: [id])
+  dietaryPreferencesId String?
+  // Entity               Entity           @relation(fields: [entityId], references: [id])
+}
+
+// Offering has a purchasable interface
+model Offering {
+  id          String @id
+  title       String
+  description String
+
+  offeringType  OfferingType
+  serviceType   ServiceType?
+  serviceStatus ServiceStatus?
+
+  productType      ProductType?
+  Service          Service?          @relation("ServiceOffering")
+  Product          Product?          @relation("ProductOffering")
+  DiscountOffering DiscountOffering? @relation("DiscountOffering")
+
+  // SERVICES
+  TourPackageService TourPackageService?        @relation("TourPackageServiceOffering")
+  EventService       EventService?              @relation("EventServiceOffering")
+  TripConsultation   TravelConsultationService? @relation("TravelConsultationServiceOffering")
+  PackageFeature     AddOnOfferingFeature?      @relation("AddOnOfferingFeature")
+  UserGuide          UserGuideService?          @relation("UserGuideServiceOffering")
+
+  hasInstallment Boolean @default(false)
+
+  PriceDetails         PriceDetails[]         @relation("OfferingToPriceDetails")
+  CostDetails          CostDetails[]          @relation("OfferingToCostDetails")
+  InstallmentDetails   InstallmentDetails[]   @relation("OfferingToInstallmentDetails")
+  EMIDetails           EMIDetails[]           @relation("OfferingToEMIDetails")
+  Purchases            Purchase[]             @relation("OfferingToPurchase")
+  Wishlist             OfferingWishlist[]     @relation("OfferingToWishlist")
+  CollaborationDetails CollaborationDetails[] @relation("OfferingToCollaborationDetails")
+  FeatureDetails       FeatureDetails[]       @relation("OfferingToFeatureDetails")
+
+  Entity Entity @relation("OfferingEntity", fields: [id], references: [id])
+
+  postId                String              @unique
+  Post                  Post                @relation("PostToOffering", fields: [postId], references: [id])
+  // EntityContainer        Entity[]           @relation("EntityContainer")
+  TaskDetails           TaskDetails[]
+  organizationProjectId String
+  OrganizationProject   OrganizationProject @relation(fields: [organizationProjectId], references: [id])
+  productId             String?
+
+  addOnOfferingFeatureId String?
+  userGuideServiceId     String?
+  Discount               Discount?      @relation(fields: [discountId], references: [id])
+  Payment                Payment[]
+  Feedback               Feedback?      @relation(fields: [feedbackId], references: [id])
+  discountId             String?
+  feedbackId             String?
+  Advertisement          Advertisement?
+  advertisementId        String
+}
+
+model AddOnOfferingFeature {
+  id String @id
+
+  type OfferingFeatureType
+
+  subtype   OfferingFeatureSubtype
+  // Object       Object?             @relation("ObjectToPackageFeature", fields: [id], references: [id])
+  inclusion String
+
+  // PriceDetails PriceDetails       @relation("PricecDetailsToOfferingFeature", fields: [priceId], references: [id])
+
+  isAddOn Boolean @default(false)
+
+  Service  Service  @relation("AddOnServiceFeature", fields: [id], references: [id], map: "service_id_fkey")
+  Offering Offering @relation("AddOnOfferingFeature", fields: [id], references: [id])
+
+  UserPurchase   UserPurchase @relation(fields: [userPurchaseId], references: [id])
+  userPurchaseId String
+
+  // UserPurchase UserPurchase[]
+  // Purchase     Purchase[]
+  // Purchase     Purchase[]
+  Purchase Purchase[]
+}
+
+enum ServiceType {
+  PACKAGE_TOURS
+  EVENTS
+  TRIP_CONSULTATION
+  OTA
+  TOUR_GUIDE
+  ACCOMODATION
+  ADD_ON_FEATURE
+}
+
+enum OfferingFeatureType {
+  INCLUSIVE
+  ADD_ON
+}
+
+enum OfferingFeatureSubtype {
+  ACCOMMODATION
+  FLIGHT
+  BUS
+  TRAIN
+  AIRPORT_TRANSFER
+  VISA_ASSISTANCE
+  TRAVEL_INSURANCE
+  GUIDED_TOUR
+  ACTIVITY_PASS
+  MEAL_PLAN
+  WELLNESS_SESSION
+  PHOTO_PACKAGE
+  LUXURY_UPGRADE
+  PRIVATE_TRANSPORT
+  BAGGAGE_HANDLING
+  SUPPORT_24X7
+  VOUCHER
+  FREE_TIME
+  SURPRISE_ELEMENT
+  CULTURAL_EXPERIENCE
+}
+
+model Service {
+  id            String        @id
+  Offering      Offering      @relation("ServiceOffering", fields: [id], references: [id])
+  offeringType  OfferingType  @default(SERVICE)
+  serviceType   ServiceType
+  serviceStatus ServiceStatus
+  TourType      TourType?
+  TourSubtype   TourSubtype?
+
+  hasSlotDetails Boolean
+  SlotDetails    SlotDetails? @relation("ServiceToSlotDetails")
+
+  TourPackage          TourPackageService?        @relation("TourPackageService")
+  // FixedTour          FixedTrip?          @relation("ServiceTo", fields: [id], references: [id])
+  // FlexibleTour       FlexibleTrip?       @relation("FlexibleTripToService", fields: [id], references: [id])
+  TravelConsultation   TravelConsultationService? @relation("TravelConsultationService")
+  UserGuide            UserGuideService?          @relation("UserGuideService")
+  EventService         EventService?              @relation("EventService")
+  AddOnOfferingService AddOnOfferingFeature?      @relation("AddOnServiceFeature")
+
+  Location LocationDetails? @relation("ServiceToLocationDetails")
+
+  Itinerary Itinerary[] @relation("ServiceToItinerary")
+
+  // TripLeader UserGuide? @relation("UserGuideToService")
+  VoucherDiscount VoucherDiscount[]
+  Voucher         Voucher[]
+
+  FeatureDetails FeatureDetails[]
+
+  @@unique([offeringType, serviceType, id])
+}
+
+model LocationDetails {
+  id        String   @id
+  address   String
+  geocode   String
+  placeId   String?
+  media     Media[]
+  state     String
+  city      String
+  country   String
+  features  Json
+  serviceId String?  @unique
+  Venue     Venue    @relation("LocationDetailsToVenue", fields: [venueId], references: [id])
+  Service   Service? @relation("ServiceToLocationDetails", fields: [serviceId], references: [id])
+
+  Object                      Object              @relation(fields: [id], references: [id])
+  Location                    Location?
+  TourPackagePickUpLocation   TourPackageService? @relation("PickUpLocation")
+  TourPackagePickUpLocationId String
+
+  venueId            String               @unique
+  TourPackageService TourPackageService[]
+}
+
+model TourPackageService {
+  id          String      @id
+  serviceType ServiceType @default(PACKAGE_TOURS)
+
+  tourType    TourType    @default(FIXED_TOUR)
+  tourSubtype TourSubtype @default(GLOBAL)
+
+  pickUpLocationId String?          @unique
+  PickUpLocation   LocationDetails? @relation("PickUpLocation", fields: [pickUpLocationId], references: [id])
+  pickUpTime       DateTime?
+
+  inclusion String[]
+  exclusion String[]
+
+  travelConsultationId String?                    @unique
+  TravelConsultation   TravelConsultationService? @relation(fields: [travelConsultationId], references: [id])
+
+  startDate DateTime
+  endDate   DateTime
+
+  startTime DateTime?
+  endTime   DateTime?
+
+  Service Service @relation("TourPackageService", fields: [id], references: [id], map: "serviceConstraint")
+
+  Offering           Offering          @relation("TourPackageServiceOffering", fields: [id], references: [id])
+  UserGuideService   UserGuideService? @relation(fields: [userGuideServiceId], references: [id])
+  userGuideServiceId String?
+
+  RefundPolicy      RefundPolicy?    @relation(fields: [refundPolicyId], references: [id])
+  refundPolicyId    String?
+  Itinerary         Itinerary[]
+  LocationDetails   LocationDetails? @relation(fields: [locationDetailsId], references: [id])
+  locationDetailsId String?
+}
+
+// model FlexibleTrip {
+//   id          String      @id
+//   serviceType ServiceType @default(TOURS)
+//   tourType    TourType    @default(FLEXIBLE_TOUR)
+
+//   Service Service @relation("ServiceToFlexibleTrip", fields: [id], references: [id])
+
+//   // pickUplocationId String
+//   // PickUpLocation   LocationDetails @relation("PickUpLocationToFlexibleTrip", fields: [pickUplocationId], references: [id])
+//   details Json
+//   // pickUpTime       DateTime
+
+//   @@unique([serviceType, tourType, id])
+// }
+
+model Venue {
+  id String @id
+
+  Location LocationDetails? @relation("LocationDetailsToVenue")
+
+  partnerId String  @unique
+  Partner   Partner @relation("VenuePartner", fields: [partnerId], references: [id])
+
+  Object       Object         @relation(fields: [id], references: [id])
+  EventService EventService[]
+}
+
+enum EventType {
+  ONE_DAY
+  MULTIPLE_DAY
+}
+
+model EventService {
+  id String @id
+
+  eventType EventType
+
+  date      DateTime
+  startTime DateTime
+  endTime   DateTime
+
+  venueId     String
+  venue       Venue       @relation(fields: [venueId], references: [id])
+  serviceType ServiceType @default(EVENTS)
+
+  Service Service @relation("EventService", fields: [id], references: [id], map: "eventServiceIdFkey")
+
+  Offering Offering @relation("EventServiceOffering", fields: [id], references: [id])
+}
+
+enum RequestStatus {
+  APPROVED
+  PENDING
+}
+
+model TravelConsultationService {
+  id          String      @id
+  serviceType ServiceType @default(TRIP_CONSULTATION)
+
+  Service  Service  @relation("TravelConsultationService", fields: [id], references: [id], map: "travelConsultationServiceIdFkey")
+  Offering Offering @relation("TravelConsultationServiceOffering", fields: [id], references: [id])
+
+  TripConsultationData TravelConsultationData[]
+
+  tourPackage String
+
+  date DateTime
+
+  time DateTime
+
+  requestStatus RequestStatus
+
+  TourPackageService   TourPackageService?
+  TourPackageServiceId String              @unique
+
+  @@unique([serviceType, id, TourPackageServiceId])
+}
+
+enum QuestionType {
+  SHORT_TEXT // For open-ended one-line answers
+  LONG_TEXT // For paragraphs or descriptive answers
+  MULTIPLE_CHOICE // User selects one from a list
+  CHECKBOXES // User can select multiple options
+  DROPDOWN // User selects one from a dropdown list
+  DATE // For selecting a date
+  NUMBER // For numeric answers like age, budget, etc.
+  YES_NO // Simple boolean answer
+  SCALE // For rating (e.g., 1–5)
+  FILE_UPLOAD // For attaching documents or images
+}
+
+// Each QnA
+model TravelConsultationData {
+  id String @id
+
+  travelConsultationId String
+  travelConsultation   TravelConsultationService @relation(fields: [travelConsultationId], references: [id])
+
+  questionId String                     @unique
+  question   TravelConsultationQuestion @relation(fields: [questionId], references: [id])
+
+  answerId String                   @unique
+  answer   TravelConsultationAnswer @relation(fields: [answerId], references: [id])
+
+  Object                       Object @relation(fields: [id], references: [id])
+  travelConsultationQuestionId String @unique
+
+  @@unique([travelConsultationId, questionId, answerId])
+}
+
+model TravelConsultationQuestion {
+  id          String  @id
+  name        String
+  heading     String?
+  subheading  String?
+  body        String?
+  helper      String?
+  placeholder String?
+
+  questionType QuestionType
+  options      Json[]
+  // Based on Question Type
+  // [{
+  //   media: "something",
+  //   value: "something",
+  //   id: "something"
+  // }]
+
+  TripConsultationData TravelConsultationData?
+
+  Object                   Object                     @relation(fields: [id], references: [id])
+  TravelConsultationAnswer TravelConsultationAnswer[]
+}
+
+model TravelConsultationAnswer {
+  id String @id
+
+  tripConsultationQuestionId String                     @unique
+  TripConsultationQuestion   TravelConsultationQuestion @relation(fields: [travelConsultationQuestionId], references: [id])
+
+  answer                       String[]
+  Object                       Object                   @relation(fields: [id], references: [id])
+  TravelConsultationData       TravelConsultationData[]
+  travelConsultationQuestionId String
+}
+
+model FeatureDetails {
+  id                  String               @id
+  offeringFeatureType OfferingFeatureType?
+  inclusion           String?
+  exclusion           String?
+  disclaimer          String?
+  Offering            Offering?            @relation("OfferingToFeatureDetails", fields: [offeringId], references: [id])
+  offeringId          String?
+
+  Object  Object   @relation(fields: [id], references: [id])
+  Service Service? @relation(fields: [serviceId], references: [id])
+
+  serviceId String?
+}
+
+model PriceDetails {
+  id String @id
+
+  amount     Decimal
+  offeringId String
+  Offering   Offering @relation("OfferingToPriceDetails", fields: [offeringId], references: [id])
+
+  // addOns         AddOnFeatures? @relation("AddOnFeaturesToPriceDetails", fields: [addOnFeatureId], references: [id])
+  Object       Object         @relation(fields: [id], references: [id])
+  UserPurchase UserPurchase[]
+}
+
+// model AddOnFeatures {
+//   id       String              @id
+//   features OfferingFeatureType
+
+//   Offering Offering @relation(fields: [id], references: [id])
+// }
+
+enum CostType {
+  VARIABLE_COST
+  FIXED_COST
+}
+
+enum CostSubtype {
+  EMPLOYEE_SALARY
+  OFFERING_COST
+  EMPLOYEE_ASSIGNMENT
+}
+
+// All payable details
+model CostDetails {
+  id          String      @id
+  costType    CostType    @default(FIXED_COST)
+  costSubtype CostSubtype @default(OFFERING_COST)
+  amount      Decimal
+  offeringId  String
+  Offering    Offering    @relation("OfferingToCostDetails", fields: [offeringId], references: [id])
+
+  // AddOnFeatures          AddOnFeatures?          @relation("AddOnFeaturesToCostDetails", fields: [addOnFeaturesId], references: [id])
+  vendorId                 String?
+  vendorName               String?
+  Vendor                   Partner?                @relation("VendorToCostDetails", fields: [vendorId], references: [id])
+  employeeUserAssignmentId String?
+  EmployeeUserAssignment   EmployeeUserAssignment? @relation(fields: [employeeUserAssignmentId], references: [id])
+
+  Object         Object        @relation(fields: [id], references: [id])
+  EmployeeUser   EmployeeUser? @relation(fields: [employeeUserId], references: [id])
+  employeeUserId String?
+}
+
+// All receivable details
+model CollaborationDetails {
+  id                 String  @id
+  contractAttachment String?
+  title              String?
+  description        String
+  details            String
+
+  collaborationType CollaborationType
+  partnerId         String?
+  Partner           Partner?          @relation("PartnerToCollaborationDetails", fields: [partnerId], references: [id])
+
+  organizationId String?
+  Organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  partnerObligations Obligation[] @relation("PartnerCollaborationDetailsToObligations")
+  wwObligations      Obligation[] @relation("WWCollaborationDetailsToObligations")
+  referenceDocuments Media[]
+
+  status ObligationStatus
+
+  totalAmount        Decimal?
+  accountsReceivable Decimal?
+  amountReceived     Decimal?
+
+  relevantDocuments String[]
+
+  offeringId String   @unique
+  Offering   Offering @relation("OfferingToCollaborationDetails", fields: [offeringId], references: [id])
+
+  Object Object @relation(fields: [id], references: [id])
+}
+
+enum ObligationStatus {
+  Pending
+  Ongoing
+  Completed
+}
+
+enum ObligationType {
+  WW
+  PARTNER
+}
+
+model Obligation {
+  id                            String                @id
+  status                        ObligationStatus      @default(Pending)
+  TaskDetails                   TaskDetails[]
+  organizationId                String
+  Organization                  Organization          @relation("OrganizationToObligations", fields: [organizationId], references: [id])
+  estimatedDeadline             DateTime
+  completionDate                DateTime
+  partnerId                     String?
+  Partner                       Partner?              @relation(fields: [partnerId], references: [id])
+  Object                        Object                @relation(fields: [id], references: [id])
+  WWCollaborationDetails        CollaborationDetails? @relation("WWCollaborationDetailsToObligations", fields: [WWCollaborationDetailsId], references: [id])
+  WWCollaborationDetailsId      String?               @unique
+  PartnerCollaborationDetails   CollaborationDetails? @relation("PartnerCollaborationDetailsToObligations", fields: [partnerCollaborationDetailsId], references: [id])
+  partnerCollaborationDetailsId String?               @unique
+}
+
+model InstallmentDetails {
+  id                String        @id @default(cuid())
+  title             String
+  description       String
+  amount            Decimal
+  interestRate      Decimal
+  installmentMonths Int
+  offeringId        String
+  Offering          Offering      @relation("OfferingToInstallmentDetails", fields: [offeringId], references: [id])
+  Object            Object        @relation(fields: [id], references: [id])
+  Installment       Installment[]
+}
+
+model SlotDetails {
+  id             String  @id
+  serviceId      String  @unique
+  Service        Service @relation("ServiceToSlotDetails", fields: [serviceId], references: [id])
+  totalSlots     Int
+  slotsAvailable Int
+  slotsBooked    Int
+}
+
+model EMIDetails {
+  id         String   @id @default(cuid())
+  offeringId String
+  Offerring  Offering @relation("OfferingToEMIDetails", fields: [offeringId], references: [id])
+}
+
+model UserPurchase {
+  id         String @id @default(cuid())
+  userId     String
+  offeringId String
+
+  addOns AddOnOfferingFeature[]
+
+  priceId           String
+  Price             PriceDetails     @relation(fields: [priceId], references: [id])
+  finalPrice        Decimal
+  // Offering  Offering  @relation("UserPurchaseToOffering", fields: [offeringId], references: [id])
+  discountAppliedId String?
+  DiscountApplied   DiscountApplied? @relation("DiscountAppliedToUserPurchase", fields: [discountAppliedId], references: [id])
+  finalDiscount     Decimal
+
+  Purchase   Purchase @relation(fields: [purchaseId], references: [id])
+  purchaseId String
+
+  Object Object @relation(fields: [id], references: [id])
+  // AddOnOfferingFeature   AddOnOfferingFeature?  @relation(fields: [addOnOfferingFeatureId], references: [id])
+  // addOnOfferingFeatureId String?
+  // AddOnOfferingFeature   AddOnOfferingFeature[]
+
+  @@unique([userId, offeringId])
+}
+
+model Purchase {
+  id String @id
+
+  invoiceId String?          @unique
+  Invoice   PurchaseInvoice? @relation("PurchaseInvoiceToPurchase")
+
+  //PurchaserAccount
+  purchaserId String @unique
+  Purchaser   User   @relation("UserToOfferingPurchaser", fields: [purchaserId], references: [id])
+
+  pocId String @unique
+  POC   User   @relation("UserToOfferingPOC", fields: [pocId], references: [id])
+
+  ownerId String   @unique
+  String  Customer @relation(fields: [customerId], references: [id])
+
+  offeringId String   @unique
+  Offering   Offering @relation("OfferingToPurchase", fields: [offeringId], references: [id])
+
+  totalAmount       Decimal
+  discountAmount    Decimal
+  totalCostIncurred Decimal
+  netAmount         Decimal
+
+  totalAmountReceived Decimal
+  totalAmountDue      Decimal
+
+  // amountReceived  Decimal
+  // accountsPayable Decimal
+  amountPayable Decimal
+
+  isCancelled Boolean @default(false)
+
+  cancellationDetails CancellationDetails?
+
+  discountAppliedId String?
+  DiscountApplied   DiscountApplied? @relation("DiscountAppliedToPurchase", fields: [discountAppliedId], references: [id])
+
+  Payment Payment[]
+
+  Object Object @relation(fields: [id], references: [id])
+
+  AddOnOfferingFeature   AddOnOfferingFeature? @relation(fields: [addOnOfferingFeatureId], references: [id])
+  addOnOfferingFeatureId String?
+
+  RefundRequest         RefundRequest?
+  SslCommerzSession     SslCommerzSession[]
+  PromoCode             PromoCode?           @relation(fields: [promoCodeId], references: [id])
+  promoCodeId           String?
+  TravelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  travelAgencyServiceId String?
+  UserPurchase          UserPurchase[]
+  // TravelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  // TravelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  customerId            String
+}
+
+model PurchaseInvoice {
+  id        String @id @default(cuid())
+  invoiceId String @unique //Add WW-8ALPHANUMERIC(UPPERCASE) 
+
+  zohoId   String
+  Purchase Purchase @relation("PurchaseInvoiceToPurchase", fields: [invoiceId], references: [invoiceId])
+
+  Object Object @relation(fields: [id], references: [id])
+}
+
+model CancellationDetails {
+  id          String      @id
+  cancelledBy CancelledBy
+  purchaseId  String      @unique
+  Purchase    Purchase    @relation(fields: [purchaseId], references: [id])
+
+  cancelledDate DateTime
+
+  voucherId String?
+  Voucher   Voucher? @relation(fields: [voucherId], references: [id])
+}
+
+model DiscountApplied {
+  id           String         @id @default(cuid())
+  discountId   String
+  Discount     Discount       @relation("DiscountToDiscountApplied", fields: [discountId], references: [id])
+  UserPurchase UserPurchase[] @relation("DiscountAppliedToUserPurchase") //For user purchase related discounts
+  Purchase     Purchase[]     @relation("DiscountAppliedToPurchase") //For purchase related discounts
+  activatedOn  DateTime
+  expiryDate   DateTime
+  usageCount   Int
+
+  userId String?
+  User   User?   @relation("UserToDiscountApplied", fields: [userId], references: [id])
+
+  isStacked Boolean @default(false)
+  priority  Boolean @default(false)
+
+  Object    Object   @relation(fields: [id], references: [id])
+  Payment   Payment? @relation(fields: [paymentId], references: [id])
+  paymentId String?
+}
+
+// model OfferingPurchaseSummary {
+//   unitsSold Int
+//   salesAmount Decimal
+//   discountsOffered  Decimal
+//   costIncurred  Decimal
+//   externalAmountReceived  Decimal
+//   profitEarned  Decimal
+//   profitMarginFlat  Decimal
+//   profitMarginPercentage  Decimal
+// }
+
+enum ConditionalOperator {
+  GT
+  LT
+  EQUALS
+  IN
+  NOT_IN
+  NOT_EQUALS
+}
+
+enum AggregatorOperator {
+  SUM
+  COUNT
+  AVERAGE
+}
+
+enum DiscountType {
+  VOUCHER_DISCOUNT
+  PURCHASE_DISCOUNT
+  USER_PURCHASE_DISCOUNT
+  DYNAMIC_DISCOUNT
+  USER_DISCOUNT
+  SERVICE_DISCOUNT
+}
+
+model Discount {
+  id             String   @id @default(cuid())
+  name           String?
+  description    String?
+  coupon         String?
+  flatRate       Decimal?
+  percentageRate Decimal?
+  code           String?
+
+  isActive Boolean @default(false)
+
+  maxUsageCount Int @default(1)
+
+  activationDate   DateTime          @default(now())
+  deactivationDate DateTime
+  type             DiscountType
+  DiscountApplied  DiscountApplied[] @relation("DiscountToDiscountApplied")
+  DynamicDiscount  DynamicDiscount?  @relation("DiscountToDynamicDiscount")
+  VoucherDiscount  VoucherDiscount?  @relation("DiscountToVoucherDiscount")
+  // UserPurchaseDiscount UserPurchaseDiscount? @relation("DiscountToUserPurchaseDiscount")
+  PurchaseDiscount PurchaseDiscount? @relation("DiscountToPurchaseDiscount")
+  DiscountOffering DiscountOffering?
+  // UserDiscount
+  // ServiceDiscount
+
+  // offeringId String?  @unique
+  // Offering   Offering @relation("OfferingToDiscounts", fields: [offeringId], references: [id])
+
+  Object             Object  @relation(fields: [id], references: [id])
+  voucherDiscountId  String?
+  purchaseDiscountId String
+
+  PromoCode PromoCode[] @relation("DiscountPromoCode")
+  Offering  Offering[]
+  Voucher   Voucher[]
+}
+
+model DiscountOffering {
+  id         String   @id
+  discountId String   @unique
+  Discount   Discount @relation(fields: [discountId], references: [id])
+  Offering   Offering @relation("DiscountOffering", fields: [id], references: [id])
+}
+
+model DynamicDiscount {
+  id                  String              @id
+  model               String
+  field               String
+  conditionalOperator ConditionalOperator
+  aggregator          AggregatorOperator?
+  value               String
+  discountType        DiscountType        @default(DYNAMIC_DISCOUNT)
+
+  Discount Discount @relation("DiscountToDynamicDiscount", fields: [id], references: [id])
+}
+
+// model CouponDiscount {
+//   id   String @id @default(cuid())
+//   code String @unique
+//   user String
+
+//   discountId String
+//   Discount   Discount @relation("DiscountToCouponDiscount", fields: [discountId], references: [id])
+// }
+
+model VoucherDiscount {
+  id             String      @id
+  serviceType    ServiceType
+  serviceId      String
+  serviceSubtype Service     @relation(fields: [serviceId], references: [id])
+  Discount       Discount    @relation("DiscountToVoucherDiscount", fields: [id], references: [id])
+}
+
+enum PurchaseDiscountType {
+  PURCHASE_COUNT
+  AMOUNT
+  USER_PURCHASE
+}
+
+model PurchaseDiscount {
+  id                    String               @id
+  type                  PurchaseDiscountType
+  purchaseCount         Int?
+  minAmount             Decimal?
+  minUserPurchasesCount Int?
+  Discount              Discount             @relation("DiscountToPurchaseDiscount", fields: [id], references: [id])
+}
+
+model OfferingWishlist {
+  id           String        @id
+  userId       String
+  user         User          @relation(fields: [userId], references: [id])
+  offeringType OfferingType?
+  Offering     Offering      @relation("OfferingToWishlist", fields: [offeringId], references: [id])
+  offeringId   String
+  Object       Object        @relation(fields: [id], references: [id])
+}
+
+model PhoneOtp {
+  id      String   @id @default(cuid())
+  phone   String   @unique
+  email   String?
+  token   String
+  expires DateTime
+  userId  String? // Make this field optional to avoid migration issues
+  user    User?    @relation(fields: [userId], references: [id])
+}
+
+model Session {
+  sid    String   @id @map("sid")
+  sess   Json     @map("sess")
+  expire DateTime @map("expire")
+
+  @@unique([sid])
+}
+
+// model CostDetail {
+//   id                  String       @id @default(cuid())
+//   title               String?
+//   description         String?
+//   totalAmount         Int          @default(0)
+//   totalAmountForChild Int?
+//   amountPaid          Int
+//   amountDue           Int?
+//   fullyPaid           Boolean?     @default(false)
+//   media               String[] //replacing collection
+//   partnerType         PartnerType?
+//   notes               String?
+//   deleted             Boolean?     @default(false)
+
+// service type offred by partner
+// partnerId   String?
+// partner     Partner?   @relation(fields: [partnerId], references: [id])
+// Inventory   Inventory? @relation(fields: [inventoryId], references: [id])
+// inventoryId String?
+// Package     Package?   @relation(fields: [packageId], references: [id])
+// packageId   String?
+// Event       Event?     @relation(fields: [eventId], references: [id])
+// eventId     String?
+// Itinerary   Itinerary? @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+// itineraryId String?
+// }
+
+// Payment Model
+model Payment {
+  id               String  @id
+  // totalAmount                  Float?                       @default(0)
+  amountPaid       Float?  @default(0)
+  // amountDue                    Float?                       @default(0)
+  isBookingPayment Boolean @default(true)
+
+  isInstallmentPayment Boolean        @default(false)
+  installmentId        String?        @unique
+  Installment          Installment?   @relation(fields: [installmentId], references: [id])
+  paymentStatus        PaymentStatus  @default(PENDING)
+  paymentMethod        PaymentMethod? @default(CARD)
+  // description                  String?
+  transactionId        String?
+  dueDate              DateTime?
+  // notes                        String?
+  // deleted                      Boolean?                     @default(false)
+  media                Media[]
+  //relation
+  payerId              String
+  Payer                User           @relation("PaymentMaker", fields: [payerId], references: [id], onDelete: Cascade)
+  purchaseId           String
+  Purchase             Purchase       @relation(fields: [purchaseId], references: [id])
+  // packagePurchase   PackagePurchase? @relation(fields: [packagePurchaseId], references: [id], onDelete: Cascade)
+  // packagePurchaseId String?          @unique
+  // eventPurchase     EventPurchase?   @relation(fields: [eventPurchaseId], references: [id], onDelete: Cascade)
+  // eventPurchaseId   String?          @unique
+  // order             Order?           @relation(fields: [orderId], references: [id], onDelete: Cascade) // for merchandise
+  // orderId           String?          @unique
+  offeringId           String
+  originalAmount       Float?
+  discountAmount       Float?
+  promoCodeId          String?
+  promoCode            PromoCode?     @relation(fields: [promoCodeId], references: [id])
+  Object               Object         @relation(fields: [id], references: [id])
+  Transaction          Transaction?
+  Order                Order[]
+  Offering             Offering       @relation(fields: [offeringId], references: [id])
+
+  DiscountApplied DiscountApplied[]
+
+  SSLCommerzSession SslCommerzSession?
+  // Installment     Installment[]
+  // Order             Order[]
+
+  @@unique([offeringId, purchaseId])
+}
+
+model Media {
+  id                     String                @id
+  mediaUrl               String
+  type                   String
+  LocationDetails        LocationDetails?      @relation(fields: [locationDetailsId], references: [id])
+  locationDetailsId      String?
+  CollaborationDetails   CollaborationDetails? @relation(fields: [collaborationDetailsId], references: [id])
+  collaborationDetailsId String?
+  Payment                Payment?              @relation(fields: [paymentId], references: [id])
+  paymentId              String?
+  Object                 Object?               @relation(fields: [id], references: [id])
+  Media                  Object[]              @relation("MediaForObject")
+}
+
+model Transaction {
+  id                  String          @id @default(cuid())
+  transactionType     TransactionType @default(BOOKING)
+  total_amount        Float? // from 'amount'
+  currency            String?         @default("BDT")
+  tran_id             String          @unique @default(uuid())
+  store_amount        Float? // actual amount received after fees
+  bank_tran_id        String? // unique bank transaction reference
+  card_type           String? // payment method (e.g. "BKASH-BKash")
+  card_issuer         String? // issuing institution
+  card_brand          String? // card brand
+  card_no             String? // card number
+  card_issuer_country String? // card issuer country
+  currency_type       String? // currency type
+  currency_amount     Float? // currency amount
+  risk_level          String? // risk level
+  risk_title          String? // risk title
+  status              String? // transaction status
+  tran_date           DateTime? // transaction date
+  val_id              String? // validation ID from payment gateway
+
+  // Show details of the current loggedin user
+  cus_name     String?
+  cus_email    String?
+  cus_add1     String?
+  cus_add2     String?
+  cus_city     String?
+  cus_state    String?
+  cus_postcode String?
+  cus_country  String?
+  cus_phone    String?
+  // shipping_method         String?  @db.VarChar(50)
+  // num_of_item             Int?
+  // weight_of_items         Float?
+
+  product_name     String?
+  product_category String?
+  product_profile  String?
+
+  product_amount  Float?
+  vat             Float?
+  discount_amount Float?
+  convenience_fee Float?
+  userID          String?
+  packageID       String?
+  eventID         String?
+
+  paymentID String  @unique
+  payment   Payment @relation(fields: [paymentID], references: [id], onDelete: Cascade)
+}
+
+enum PaymentType {
+  Installment
+  Booking
+}
+
+// Installment Model
+model Installment {
+  id String @id
+
+  installmentCount Int?
+  dueDate          DateTime
+  status           PaymentStatus @default(PENDING)
+  transactionId    String?
+  // deleted          Boolean?      @default(false)
+  //relations
+
+  payment              Payment?
+  installmentDetailsId String
+  InstallmentDetails   InstallmentDetails @relation(fields: [installmentDetailsId], references: [id])
+  amountPaid           Decimal
+  amountDue            Int
+  Object               Object             @relation(fields: [id], references: [id])
+  // createdAt        DateTime      @default(now())
+  // updatedAt        DateTime      @updatedAt
+  paymentId            String
+}
+
+// Voucher Model
+model Voucher {
+  id            String         @id @default(cuid())
+  code          String
+  amount        Int?           @default(0)
+  validity      Boolean?
+  expiryDate    DateTime?
+  // deleted          Boolean?         @default(false)
+  voucherType   VoucherType?   @default(REFUND)
+  voucherStatus VoucherStatus? @default(PENDING)
+  serviceType   ServiceType
+  tourType      TourType
+  tourSubtype   TourSubtype
+  offeringType  OfferingType
+  // relations
+  // creatorUserId    String? // The admin who creates the voucher
+  // creatorUser      User?            @relation(name: "creatorUser", fields: [creatorUserId], references: [id])
+  userId        String? // The user who redeems or uses the voucher
+  user          User?          @relation(name: "userVoucher", fields: [userId], references: [id])
+  tourId        String
+  Service       Service        @relation(fields: [tourId], references: [id])
+
+  // packageBooking Purchase? @relation(fields: [packageBookingId], references: [id])
+  CancellationDetails CancellationDetails[]
+  discountId          String
+
+  Discount Discount @relation(fields: [discountId], references: [id])
+}
+
+model RefundRequest {
+  id                String             @id @default(cuid())
+  amount            Int                @default(0)
+  status            RefundStatus       @default(PENDING)
+  reason            String?
+  notes             String?
+  workingDays       Int?               @default(60) // 60 days
+  refundPolicyId    String?
+  refundRequestType RefundRequestType? @default(USER)
+  refundPolicy      RefundPolicy?      @relation(fields: [refundPolicyId], references: [id])
+  purchaseId        String             @unique
+  packagePurchase   Purchase           @relation(fields: [purchaseId], references: [id])
+  userId            String?
+  user              User?              @relation(fields: [userId], references: [id])
+  deleted           Boolean?           @default(false)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model RefundPolicy {
+  id            String               @id @default(cuid())
+  name          String?
+  description   String?
+  gracePeriods  GracePeriod[]
+  packageId     String?
+  package       TourPackageService[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  deleted       Boolean?             @default(false)
+  refundRequest RefundRequest[]
+}
+
+model GracePeriod {
+  id             String        @id @default(cuid())
+  refundPolicyId String?
+  refundPolicy   RefundPolicy? @relation(fields: [refundPolicyId], references: [id])
+  startDays      Int?
+  endDays        Int?
+  percentage     Float? // Refund percentage for this grace period
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+// Order Model
+model Order {
+  id          String         @id @default(cuid())
+  totalAmount Int
+  status      OrderStatus    @default(PENDING)
+  deleted     Boolean?       @default(false)
+  // Relations
+  userId      String
+  user        User           @relation(fields: [userId], references: [id])
+  products    ProductOrder[] // Connects the order to products
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  paymentId   String?
+  Payment     Payment?       @relation(fields: [paymentId], references: [id])
+  Object      Object         @relation(fields: [id], references: [id])
+}
+
+// PackagePurchase Model
+// model PackagePurchase {
+//   id                    String                @id @default(cuid())
+//   purchaseType          PurchaseType          @default(PERSONAL)
+//   paymentMethod         PaymentMethod         @default(CARD)
+//   packagePurchaseStatus PackagePurchaseStatus @default(PENDING)
+//   paymentStatus         PaymentStatus         @default(PENDING) // not necessary
+//   referenceNumber       String?               @unique
+//   media                 String[]
+//   purchaseMedium        PurchaseMedium?
+//   notes                 String?
+//   finalCost             Float?
+//   finalPrice            Float?
+//   additionalCost        Float?
+//   finalPriceInput       Float?
+//   totalAmount           Float?
+//   bookingAmount         Float? // booking amount for total travellers
+//   duePayment            Float?
+//   totalCost             Float?
+//   cancelledBy           CancelledBy?
+//   cancelReason          String?
+//   deleted               Boolean?              @default(false)
+//   adults                String[]
+//   children              String[]
+//   adultUsers            User[]                @relation("AdultUsersPackages", map: "PackagePurchase_AdultUsers")
+//   childUsers            User[]                @relation("ChildUsersPackages", map: "PackagePurchase_ChildUsers")
+
+//   adultCount                 Int?
+//   childCount                 Int?
+//   infants                    Int?
+//   pocNameForFlexiblePackage  String?
+//   pocPhoneForFlexiblePackage String?
+//   pocEmailForFlexiblePackage String?
+//   requestedSlots             Int?
+//   //relation
+//   userId                     String //puchased by
+//   user                       User                @relation(name: "buyerUser", fields: [userId], references: [id], onDelete: Cascade)
+//   ownerId                    String? // owned by
+//   owner                      User?               @relation(name: "ownerUser", fields: [ownerId], references: [id], onDelete: Cascade)
+//   createdBy                  String?
+//   createdByUser              User?               @relation(name: "createdByUser", fields: [createdBy], references: [id], onDelete: Cascade)
+//   payment                    Payment?
+//   packageId                  String
+//   package                    Package             @relation(fields: [packageId], references: [id], onDelete: Cascade)
+//   vouchers                   Voucher[]
+//   createdAt                  DateTime            @default(now())
+//   updatedAt                  DateTime            @updatedAt
+//   refundRequest              RefundRequest[]
+//   sslCommerzSessions         SslCommerzSession[]
+//   promoCodeId                String?
+//   promoCode                  PromoCode?          @relation(fields: [promoCodeId], references: [id])
+//   discountAmount             Float?              @default(0)
+//   originalAmount             Float?              @default(0)
+//   earlyPriceApplied          Boolean?            @default(false)
+// }
+
+model SslCommerzSession {
+  id         Int      @id @default(autoincrement())
+  sessionKey String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  Payment   Payment? @relation(fields: [paymentId], references: [id])
+  paymentId String?  @unique
+
+  Purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+  purchaseId String?
+}
+
+// Package Model
+
+// model EventPurchase {
+//   id                  String              @id @default(cuid())
+//   // bookingDate DateTime?          @default(now()) // The date the booking was made
+//   purchaseType        PurchaseType        @default(PERSONAL)
+//   eventPurchaseStatus EventPurchaseStatus @default(PENDING)
+//   // booked              Boolean?
+//   // fullyPaid           Boolean             @default(false)
+//   // duePayment          Int
+//   // purchaseComplete    Boolean
+//   referenceNumber     String?             @unique
+//   purchaseMedia       String[] // replacing collection
+//   purchaseMedium      PurchaseMedium      @default(FACEBOOK)
+//   notes               String?
+//   deleted             Boolean?            @default(false)
+//   adults              String[]
+//   children            String[]
+//   adultUsers          User[]              @relation("AdultUsersEvents", map: "EventPurchase_AdultUsers")
+//   childUsers          User[]              @relation("ChildUsersEvents", map: "EventPurchase_ChildUsers")
+//   adultCount          Int?
+//   childCount          Int?
+//   finalCost           Float?
+//   finalPrice          Float?
+//   additionalCost      Float?
+//   finalPriceInput     Float?
+//   totalAmount         Float?
+//   bookingAmount       Float? // booking amount for total travellers
+//   duePayment          Float?
+//   totalCost           Float?
+//   requestedSlots      Int?
+//   // relations
+//   userId              String //puchased by
+//   user                User                @relation(name: "buyerUser", fields: [userId], references: [id], onDelete: Cascade)
+//   ownerId             String?
+//   owner               User?               @relation(name: "ownerUser", fields: [ownerId], references: [id], onDelete: Cascade)
+//   createdBy           String?
+//   createdByUser       User?               @relation(name: "createdByUser", fields: [createdBy], references: [id], onDelete: Cascade)
+//   eventId             String // Foreign key to connect with the Event model
+//   event               Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+//   payment             Payment?
+//   createdAt           DateTime            @default(now())
+//   updatedAt           DateTime            @updatedAt
+//   refundRequest       RefundRequest?
+//   sslCommerzSessions  SslCommerzSession[]
+//   promoCodeId         String?
+//   promoCode           PromoCode?          @relation(fields: [promoCodeId], references: [id])
+//   discountAmount      Float?              @default(0)
+//   originalAmount      Float?
+//   earlyPriceApplied   Boolean?            @default(false)
+// }
+
+// Event Model
+// model Event {
+//   id                      String        @id @default(cuid())
+//   title                   String
+//   description             String?
+//   status                  ServiceStatus @default(ACTIVE)
+//   earlyPrice              Float?
+//   earlyPriceDeadline      DateTime?
+//   regularPrice            Float?
+//   date                    DateTime?     @default(now())
+//   startingTime            String?
+//   endingTime              String?
+//   totalSlots              Int?          @default(0)
+//   currentlyAvailableSlots Int?          @default(0) // basically slot number
+//   slotsPurchased          Int?          @default(0)
+//   // country                 String?
+//   // city                    String?
+//   // address                 String?
+//   // location                String?
+//   // media                   String[]
+//   // notes                   String?
+
+//   requirements  String?
+//   deleted       Boolean?      @default(false)
+//   childDiscount Float?
+//   featured      Boolean?      @default(false)
+//   priority      Int?
+//   published     Boolean?      @default(false)
+//   offeringType  OfferingType? @default(SERVICE)
+//   serviceType   ServiceType   @default(EVENTS)
+//   // relations
+//   venueId       String?
+//   venue         Venue?        @relation(name: "VenueToEventService", fields: [venueId], references: [id])
+//   // implPartnerId           String?
+//   // implementationPartners  Partner[]       @relation(name: "implementationPartner")
+//   userId        String
+//   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade) //admin user
+
+//   // Partner                 Partner[]
+// }
+
+// Itinerary Model
+model Itinerary {
+  id          String             @id
+  // dayCount    Int
+  title       String?
+  description String?
+  activities  String?
+  location    String?
+  media       String[] //replacing collection
+  packageId   String
+  Package     TourPackageService @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  // costDetailId String?
+  Service     Service?           @relation("ServiceToItinerary", fields: [serviceId], references: [id])
+  serviceId   String?
+}
+
+enum PartnerSubtype {
+  VENUE
+  TRIP_LEADER
+  TOUR_GUIDE
+  ORGANIZATION
+}
+
+// Partner Model
+model Partner {
+  id             String         @id
+  name           String
+  // partnerCategory  MetaData     @relation(fields: [metaDataId], references: [id])
+  partnerType    PartnerType
+  partnerSubtype PartnerSubtype
+  description    String?
+  poc            String? // person of contact
+
+  Venue        Venue?        @relation("VenuePartner")
+  UserGuide    UserGuide?    @relation("UserGuidePartner")
+  Organization Organization? @relation("OrganizationPartner")
+
+  contactDetailsId String?         @unique
+  ContactDetails   ContactDetails? @relation("PartnerToContactDetails", fields: [contactDetailsId], references: [id])
+
+  // product          Product[]
+
+  CostDetails CostDetails[] @relation("VendorToCostDetails")
+  // Event            Event?       @relation(fields: [eventId], references: [id])
+  // eventId          String?
+  // metaDataId       String
+  // MetaData         MetaData     @relation(fields: [metaDataId], references: [id])
+
+  Product              Product[]
+  CollaborationDetails CollaborationDetails[] @relation("PartnerToCollaborationDetails")
+
+  // Venue              Venue[]
+  Obligation Obligation[]
+
+  venueId        String?
+  organizationId String?
+  Contact        Contact[]
+}
+
+// temporary place to hold product for ordering like a cart
+model ProductOrder {
+  id        String   @id
+  quantity  Int // Quantity of this product in the order
+  price     Int // Price of this product in the order (in case it's different from the regular price)
+  notes     String?
+  deleted   Boolean? @default(false)
+  // relations
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+// Product Model
+model Product {
+  id           String       @id
+  offeringType OfferingType @default(PRODUCT)
+  type         ProductType  @default(MERCHANDISE)
+  title        String
+  description  String
+  earlyPrice   Int?
+  regularPrice Int
+  inventoryId  String?
+
+  offeringId   String         @unique
+  Offering     Offering       @relation("ProductOffering", fields: [id], references: [id])
+  sku          String
+  notes        String?
+  deleted      Boolean?       @default(false)
+  // Relations
+  createdBy    User?          @relation(fields: [userId], references: [id])
+  userId       String?
+  supplierId   String?
+  supplier     Partner?       @relation(fields: [supplierId], references: [id])
+  productMedia String[] //replacing collection
+  orders       ProductOrder[] // Connects the product to orders
+  inventory    Inventory?
+  feedback     Feedback[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+// Inventory Model
+model Inventory {
+  id              String   @id
+  quantityInStock Int
+  reorderLevel    Int?
+  cost            Int
+  deleted         Boolean? @default(false)
+  // relations
+  product         Product? @relation(fields: [productId], references: [id])
+  productId       String?  @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// // TravelConsultationBooking Model
+// model TravelConsultationPurchase {
+//   id                   String             @id @default(cuid())
+//   bookingDate          DateTime           @default(now())
+//   // status               EventBookingStatus @default(PENDING)
+//   booked               Boolean? // paid the booking amount
+//   fullyPaid            Boolean            @default(false)
+//   duePayment           Int?
+//   purchased            Boolean // means paid the full amount
+//   deleted              Boolean?           @default(false)
+//   // Relations
+//   userId               String // Foreign key to connect with the User model
+//   user                 User               @relation(fields: [userId], references: [id])
+//   travelConsultationId String // Foreign key to connect with the TravelConsultation model
+//   travelConsultation   TravelConsultation @relation(fields: [travelConsultationId], references: [id])
+//   paymentId            String?            @unique
+//   payment              Payment?           @relation(fields: [paymentId], references: [id])
+
+//   createdAt DateTime @default(now())
+//   updatedAt DateTime @updatedAt
+// }
+
+// // TravelConsultation Model
+// model TravelConsultation {
+//   id                       String                       @id @default(cuid())
+//   name                     String
+//   description              String?
+//   date                     DateTime?
+//   time                     String?
+//   deleted                  Boolean?                     @default(false)
+//   // relations
+//   userId                   String?
+//   user                     User?                        @relation("TravelConsultantToUser", fields: [userId], references: [id])
+//   travelConultaionMedia    String[] //replacing collection
+//   travelConultaionPurchase TravelConsultationPurchase[]
+//   feedback                 Feedback[]
+//   createdAt                DateTime                     @default(now())
+//   updatedAt                DateTime                     @updatedAt
+// }
+
+// TravelAgencyServiceBooking Model
+// model TravelAgencyServicePurchase {
+//   id                    String              @id @default(cuid())
+//   bookingDate           DateTime            @default(now())
+//   // status                EventBookingStatus  @default(PENDING)
+//   booked                Boolean // paid the booking amount
+//   fullyPaid             Boolean
+//   duePayment            Int
+//   purchased             Boolean // means paid the full amount
+//   deleted               Boolean?            @default(false)
+//   // Relations
+//   userId                String // Foreign key to connect with the User model
+//   user                  User                @relation(fields: [userId], references: [id])
+//   travelAgencyServiceId String // Foreign key to connect with the TravelAgencyService model
+//   travelAgencyService   TravelAgencyService @relation(fields: [travelAgencyServiceId], references: [id])
+//   paymentId             String?             @unique
+//   payment               Payment?            @relation(fields: [paymentId], references: [id])
+
+//   createdAt DateTime @default(now())
+//   updatedAt DateTime @updatedAt
+// }
+
+// TravelAgencyServices Model
+model TravelAgencyService {
+  id          String   @id
+  name        String
+  description String
+  deleted     Boolean? @default(false)
+  // relations
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+
+  feedback  Feedback[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  Purchase  Purchase[]
+}
+
+// MetaData Model
+// model MetaData {
+//   id             String    @id @default(cuid())
+//   title          String
+//   description    String
+//   metacategoryId String
+//   categoryName   String
+//   deleted        Boolean?  @default(false)
+//   Partner        Partner[]
+// }
+
+model Feedback {
+  id             String         @id
+  comment        String
+  feedbackStatus FeedbackStatus @default(PENDING)
+  ratingScore    Int // Rating score, e.g., 1 to 5
+  replies        Reply[]
+  // relations
+  authorId       String
+  // author         User           @relation(fields: [authorId], references: [entityId])
+
+  // package               Package?             @relation(fields: [packageId], references: [id])
+  // packageId             String?
+  // product               Product?             @relation(fields: [productId], references: [id])
+  // productId             String?
+  // event                 Event?               @relation(fields: [eventId], references: [id])
+  // eventId               String?
+  // travelConsultation    TravelConsultation?  @relation(fields: [travelConsultationId], references: [id])
+  // travelConsultationId  String?
+  // travelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  // travelAgencyServiceId String?
+  entityId      String   @unique
+  Entity        Entity   @relation("EntityToFeedbacks", fields: [entityId], references: [id])
+  feedbackMedia String[]
+  Post          Post     @relation("PostToFeedback", fields: [id], references: [id])
+  // Object                Object               @relation("ObjectToFeedback", fields: [id], references: [id])
+  // TravelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  // travelAgencyServiceId String?
+
+  Product               Product?             @relation(fields: [productId], references: [id])
+  productId             String?
+  TravelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+  travelAgencyServiceId String?
+  Offering              Offering[]
+}
+
+model Reply {
+  id          String    @id
+  replyText   String
+  repliedById String
+  repliedBy   User      @relation(fields: [repliedById], references: [id])
+  feedback    Feedback? @relation(fields: [feedbackId], references: [id])
+  feedbackId  String?
+  Post        Post      @relation("PostToReply", fields: [id], references: [id])
+}
+
+// // Content Model
+// model Collection {
+//   id                    String               @id @default(cuid())
+//   title                 String
+//   type                  String?
+//   description           String?
+//   itemUrl               String?
+//   // relations
+//   Itinerary             Itinerary?           @relation(fields: [itineraryId], references: [id])
+//   User                  User?                @relation(fields: [userId], references: [id])
+//   userId                String?              @unique
+//   package               Package?             @relation(fields: [packageId], references: [id])
+//   product               Product?             @relation(fields: [productId], references: [id])
+//   event                 Event?               @relation(fields: [eventId], references: [id])
+//   packageId             String?
+//   eventId               String?
+//   productId             String?
+//   itineraryId           String?
+//   travelConsultation    TravelConsultation?  @relation(fields: [travelConsultationId], references: [id])
+//   travelConsultationId  String?
+//   travelAgencyService   TravelAgencyService? @relation(fields: [travelAgencyServiceId], references: [id])
+//   travelAgencyServiceId String?
+//   feedback              Feedback?            @relation(fields: [feedbackId], references: [id])
+//   feedbackId            String?
+//   costDetails           CostDetail?          @relation(fields: [costDetailsId], references: [id])
+//   costDetailsId         String?
+//   PackagePurchase       PackagePurchase?     @relation(fields: [packagePurchaseId], references: [id])
+//   packagePurchaseId     String?
+// }
+
+//consultation
+model Consultation {
+  id                 String                       @id @default(cuid())
+  //Automatically create travel consu
+  clientName         String
+  clientEmail        String?
+  clientPhone        String?
+  description        String?
+  amount             Int?
+  documentLink       String?
+  consultationStatus ConsultationStatus           @default(PENDING)
+  conversionStatus   ConsultationConversionStatus @default(SUCCESS)
+  scheduledDate      DateTime
+  scheduledTime      String?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  Object             Object                       @relation(fields: [id], references: [id])
+}
+
+//audit log
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String?
+  endpoint  String?
+  model     String?
+  query     String?
+  args      String?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  timestamp DateTime @default(now())
+  changes   Json?
+  Object    Object   @relation(fields: [id], references: [id])
+}
+
+//notification
+model Notification {
+  id       String                @id
+  userId   String
+  title    String?
+  message  String?
+  channel  NotificationChannel[] @default([INAPP])
+  type     NotificationType?     @default(INFO)
+  entityId String
+
+  priority      NotificationPriority? @default(LOW)
+  read          Boolean               @default(false)
+  Object        Object                @relation(fields: [id], references: [id])
+  User          User                  @relation("UserNotifications", fields: [userId], references: [id])
+  EmitterEntity Entity                @relation("NotificationEntityEmitter", fields: [entityId], references: [id])
+}
+
+//refresh token
+// model RefreshToken {
+//   id           String   @id @default(cuid())
+//   userId       String?   @unique
+//   refreshToken String
+//   createdAt    DateTime @default(now())
+//   updatedAt    DateTime @updatedAt
+
+//   user         User?     @relation(fields: [userId], references: [id])
+// }
+
+//user
+model UserSetting {
+  id                   String                @id @default(cuid())
+  notificationChannels NotificationChannel[] @default([INAPP])
+  field                String
+  value                String
+  userId               String
+  User                 User                  @relation(fields: [userId], references: [id])
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  Object               Object                @relation(fields: [id], references: [id])
+}
+
+// site settings
+model SiteSettings {
+  id                          String                @id
+  siteName                    String
+  siteDescription             String?
+  notification                Boolean?
+  enabledNotificationChannels NotificationChannel[] @default([INAPP, EMAIL])
+  childDiscount               Boolean?
+  childDiscountPercentage     Int?
+  siteId                      String
+  Site                        Site                  @relation(fields: [siteId], references: [id])
+  Object                      Object                @relation(fields: [id], references: [id])
+}
+
+model IPBlacklist {
+  id        String @id
+  IP        String
+  MACAdress String
+}
+
+// Blacklist Model
+model TokenBlacklist {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  expiresAt DateTime?
+  Object    Object    @relation(fields: [id], references: [id])
+}
+
+model PromoCode {
+  id                String          @id
+  code              String          @unique
+  description       String?
+  type              PromoCodeType
+  value             Float // Percentage or fixed amount
+  status            PromoCodeStatus @default(ACTIVE)
+  startDate         DateTime
+  endDate           DateTime
+  maxUses           Int? // Maximum number of times the code can be used
+  currentUses       Int             @default(0)
+  minPurchaseAmount Float? // Minimum purchase amount required
+  discountId        String
+  Discount          Discount        @relation("DiscountPromoCode", references: [id], fields: [id], map: "discountIdFkey") // Maximum discount amount allowed
+  applicableTo      OfferingType[] // Which types of offerings this code applies to
+  notes             String?
+  Object            Object          @relation(fields: [id], references: [id])
+
+  // Relations
+  packagePurchases Purchase[]
+  payments         Payment[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("PasswordResetToken")
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isActive  Boolean  @default(true)
+
+  @@map("newsletter_subscribers")
+}

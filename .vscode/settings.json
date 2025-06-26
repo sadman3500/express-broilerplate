@@ -1,0 +1,4 @@
+{
+    "prisma.fileWatcher": true,
+    "prismaERDPreviewer.preferredTheme": "light"
+}
