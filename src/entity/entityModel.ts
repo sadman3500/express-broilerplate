@@ -21,15 +21,17 @@ export const GetEntityRequest = createParamsRequest(z.object({ id: z.string() })
 export const GetEntityResponse = createSingleResponse(EntityCreateSchema);
 
 // GET /entities
-export const ListEntitiesRequest = createAdvancedQueryRequest(z.object({
-  search: z.string().optional()
-}));
+export const ListEntitiesRequest = createAdvancedQueryRequest(
+  generateQueryFilterSchema(EntityWhereSchema)
+)
 
 export const ListEntitiesAdvancedRequest = createAdvancedQueryRequest(
-  generateQueryFilterSchema(EntityWhereInputObjectSchema),
+  generateQueryFilterSchema(EntityWhereSchema),
 );
-export const ListEntitiesResponse = createPaginatedResponse(
-  generateQueryFilterSchema(generateQueryFilterSchema(EntityWhereInputObjectSchema))
+export const ListEntitiesResponse = createMultipleResponse(EntityCreateSchema);
+
+export const ListEntitiesAdvancedResponse = createPaginatedResponse(
+  EntityCreateSchema
 );
 
 // POST /entities

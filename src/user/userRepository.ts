@@ -10,6 +10,8 @@ export class UserRepository extends EntityRepository{
         super(prisma)
     }
 
+ 
+
     async findAll(filters:any): Promise<User[]> {
       const validated = generateQueryFilterSchema(UserCreateSchema).safeParse(filters);
           if(!validated.success) throw new Error(validated.error.message)

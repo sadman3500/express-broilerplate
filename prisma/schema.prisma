@@ -3,6 +3,35 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["metrics"]
+}
+
+// generator erd {
+//   provider = "prisma-erd-generator"
+//   output   = "erd.png"
+// }
+
+generator zodBase {
+  provider            = "prisma-zod-generator"
+  prismaImportPath    = "@prisma/client"
+  output              = "../src/core/generated/base"
+  splitByModel        = true
+  createModelEachFile = true
+  modelCase           = "PascalCase"
+}
+
+generator zodDto {
+  provider            = "prisma-zod-generator"
+  useZodDto           = true
+  prismaImportPath    = "@prisma/client"
+  output              = "../src/core/generated/dto"
+  splitByModel        = true
+  createModelEachFile = true
+  modelCase           = "PascalCase"
+}
+
 generator zod {
   provider            = "prisma-zod-generator"
   useZodDto           = true
@@ -10,20 +39,10 @@ generator zod {
   isGenerateSelect    = true
   isGenerateInclude   = true
   relationModel       = true
-  output              = "../src/core/generated/zod" // ✅ All Zod schemas in one file
+  output              = "../src/core/generated/zod/" // ✅ All Zod schemas in one file
   splitByModel        = true
   createModelEachFile = true // Optional, ensures model files are written if enabled
   modelCase           = "PascalCase"
-}
-
-generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["metrics"]
-}
-
-generator erd {
-  provider = "prisma-erd-generator"
-  output   = "erd.png"
 }
 
 // ENUMS
@@ -373,8 +392,6 @@ model Entity {
 
   Feedback     Feedback[]     @relation("EntityToFeedbacks")
   Notification Notification[] @relation("NotificationEntityEmitter")
-
-  entityId String?
 }
 
 enum ObjectType {
@@ -472,6 +489,8 @@ model Site {
   url           String
   title         String
   description   String
+  clientId      String
+  clientSecret  String
   entityType    EntityType      @default(Site)
   Entity        Entity          @relation("SiteEntity", fields: [id], references: [id])
   Organization  Organization?
@@ -518,12 +537,20 @@ model Advertisement {
   Site           Site         @relation(fields: [siteId], references: [id])
   site           String
   ownerId        String
-  OwnerId        EmployeeUser @relation(fields: [ownerId], references: [id])
+  Owner          EmployeeUser @relation(fields: [ownerId], references: [id])
   Post           Post         @relation("PostToAdvertisement", fields: [id], references: [id])
   siteId         String
   User           User[]
   offeringId     String       @unique
   Offering       Offering?    @relation(fields: [offeringId], references: [id])
+}
+
+model MarketingCampaign {
+  id              String   @id
+  start           DateTime
+  end             DateTime
+  advertisementId String
+  Advertisement   String
 }
 
 model Blog {
@@ -1102,7 +1129,9 @@ model Metadata {
   metadataType MetadataType
   context      String? //travel_preferences, language_preferences
   field        String? //a custom field such as 
-  value        String
+  value        String?
+
+  jsonValue Json?
 
   entityId String
   Entity   Entity @relation("EntityToMetadata", fields: [entityId], references: [id])
@@ -2696,9 +2725,9 @@ model SiteSettings {
 }
 
 model IPBlacklist {
-  id        String @id
+  id        String  @id
   IP        String
-  MACAdress String
+  MACAdress String?
 }
 
 // Blacklist Model
